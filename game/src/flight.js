@@ -1,7 +1,7 @@
 // flight.js — pure flight + season model for SKYLEDGER. No DOM, no canvas:
 // the browser shell feeds it inputs and draws what it returns, and the node
 // tests fly whole contracts through it headlessly.
-import { CONTRACTS, REGIONS, ACES, moduleEffects, rngFrom, SEASON_DAYS, SEASON_GOAL } from './content.js';
+import { CONTRACTS, REGIONS, ACES, PLANES, BOSS_ACE, moduleEffects, rngFrom, SEASON_DAYS, SEASON_GOAL } from './content.js';
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -9,9 +9,10 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 // A fresh season: 30 days, a little cash, an unmodified courier plane.
 export function newSeason(seed = 7) {
   return {
-    seed, day: 1, credits: 260, banked: 0, rep: new Array(12).fill(0),
-    owned: [], done: new Set(), flownRegions: new Array(12).fill(0),
-    aceMemory: new Array(18).fill(0), log: [], over: null,
+    seed, day: 1, credits: 500, banked: 0, rep: new Array(16).fill(0),
+    owned: [], done: new Set(), flownRegions: new Array(16).fill(0),
+    aceMemory: new Array(24).fill(0), log: [], over: null,
+    planesOwned: [0], plane: 0, bossBeaten: false,
   };
 }
 export function seasonGoalMet(s) { return s.banked >= SEASON_GOAL; }
@@ -35,14 +36,23 @@ export function planSortie(contract, season) {
     });
   }
   const length = 900 + contract.rings * 850 + 1400; // runway sits past the last ring
-  return { gates, storms, length, aceAt: contract.ace >= 0 ? length * 0.55 : -1 };
+  // Chapter III: the Final Ace personally intercepts late-season flights
+  // until beaten once — later in the sortie, faster, and worth a bonus.
+  const boss = season.day >= 26 && !season.bossBeaten;
+  return {
+    gates, storms, length, boss,
+    aceAt: boss ? length * 0.68 : contract.ace >= 0 ? length * 0.55 : -1,
+  };
 }
 
 export function newFlight(contract, season) {
   const fx = moduleEffects(season.owned);
+  const plane = PLANES[season.plane] || PLANES[0];
+  fx.thrust *= plane.speed; fx.fuel *= plane.fuel; fx.cargo *= plane.cargo;
+  fx.handling = plane.handling;
   const plan = planSortie(contract, season);
   return {
-    contract, plan, fx, t: 0, z: 0,
+    contract, plan, fx, plane, t: 0, z: 0,
     x: 0, y: 0.55, vx: 0, vy: 0, bank: 0, pitch: 0,
     speed: 118, throttle: 0.62, heading: 42 + contract.region * 7,
     fuel: 100 * fx.fuel, hull: 100, cargo: 100,
@@ -66,10 +76,14 @@ export function stepFlight(f, input, dt) {
   f.speed = lerp(f.speed, targetSpeed, 1 - Math.exp(-dt * 0.9));
   // Bank turns you and slides you across the sky; pitch climbs and dives.
   // Wind shoves you sideways, harder on high-tier routes; instruments steady it.
-  const windPush = (c.wind / 19) * (1.6 - f.fx.steady) * 0.16;
-  f.bank = lerp(f.bank, (input.bank || 0) * 0.85, 1 - Math.exp(-dt * 5));
-  f.pitch = lerp(f.pitch, (input.pitch || 0) * 0.6, 1 - Math.exp(-dt * 5));
-  f.vx = lerp(f.vx, f.bank * 0.85 + windPush, 1 - Math.exp(-dt * 2.6));
+  const windPush = (c.wind / 19) * (1.6 - f.fx.steady) * 0.16 * (c.weather === 'wind' ? 1.9 : 1);
+  // storm weather: live turbulence shoves the plane around all sortie
+  const turbulence = c.weather === 'storm' ? Math.sin(f.t * 6.7) * 0.14 + Math.sin(f.t * 11.3) * 0.07 : 0;
+  if (c.weather === 'storm') f.shake = Math.max(f.shake, 0.3);
+  const handling = f.fx.handling || 1;
+  f.bank = lerp(f.bank, (input.bank || 0) * 0.85, 1 - Math.exp(-dt * 5 * handling));
+  f.pitch = lerp(f.pitch, (input.pitch || 0) * 0.6, 1 - Math.exp(-dt * 5 * handling));
+  f.vx = lerp(f.vx, f.bank * 0.85 * handling + windPush + turbulence, 1 - Math.exp(-dt * 2.6));
   const stall = f.speed < 78 ? (78 - f.speed) / 60 : 0;
   f.vy = lerp(f.vy, f.pitch * 0.52 - stall * 0.5, 1 - Math.exp(-dt * 2.6));
   f.x = clamp(f.x + f.vx * dt, -1.25, 1.25);
@@ -85,7 +99,12 @@ export function stepFlight(f, input, dt) {
     if (g.hit === null && z0 < g.z && f.z >= g.z) {
       const d = Math.hypot(f.x - g.x, (f.y - g.y) * 1.25);
       g.hit = d < 0.27;
-      if (g.hit) { f.gatesHit++; f.score += d < 0.12 ? 150 : 100; events.push(d < 0.12 ? 'gate-perfect' : 'gate'); }
+      if (g.hit) {
+        f.gatesHit++;
+        const blind = c.weather === 'fog' || c.time === 'night' ? 50 : 0; // rings you can barely see pay extra
+        f.score += (d < 0.12 ? 150 : 100) + blind;
+        events.push(d < 0.12 ? 'gate-perfect' : 'gate');
+      }
       else { f.gatesMissed++; events.push('miss'); }
     }
   }
@@ -100,8 +119,8 @@ export function stepFlight(f, input, dt) {
   }
   // The rival ace: appears on contested routes, dives across your nose.
   if (f.plan.aceAt > 0 && !f.ace && f.z > f.plan.aceAt) {
-    const ace = ACES[c.ace];
-    f.ace = { name: ace.name, x: f.x > 0 ? -1.15 : 1.15, y: clamp(f.y + 0.18, 0.2, 0.95), vx: 0, skill: ace.skill, passed: false };
+    const ace = f.plan.boss ? BOSS_ACE : ACES[c.ace];
+    f.ace = { name: ace.name, boss: !!f.plan.boss, x: f.x > 0 ? -1.15 : 1.15, y: clamp(f.y + 0.18, 0.2, 0.95), vx: 0, skill: ace.skill, passed: false };
     f.ace.vx = (f.ace.x < 0 ? 1 : -1) * (0.55 + ace.skill * 0.5);
     events.push('ace');
   }
@@ -109,9 +128,12 @@ export function stepFlight(f, input, dt) {
     f.ace.x += f.ace.vx * dt;
     f.ace.y += Math.sin(f.t * 2.1) * dt * 0.08;
     if (Math.abs(f.ace.x - f.x) < 0.16 && Math.abs(f.ace.y - f.y) < 0.14) {
-      f.hull -= 16 / f.fx.armour; f.cargo -= 14 / f.fx.cargo; f.shake = 1;
-      f.ace.passed = true; events.push('ace-hit');
-    } else if (Math.abs(f.ace.x) > 1.35) { f.ace.passed = true; f.score += 120; events.push('ace-dodged'); }
+      const bite = f.ace.boss ? 2 : 1; // the Final Ace hits twice as hard
+      f.hull -= 16 * bite / f.fx.armour; f.cargo -= 14 * bite / f.fx.cargo; f.shake = 1;
+      f.ace.passed = true; f.aceHit = true; events.push('ace-hit');
+    } else if (Math.abs(f.ace.x) > 1.35) {
+      f.ace.passed = true; f.score += f.ace.boss ? 300 : 120; events.push('ace-dodged');
+    }
   }
   // Ground and fuel are unforgiving.
   if (f.y <= 0.045 && f.z < f.plan.length - 500) {
@@ -144,8 +166,10 @@ export function settleFlight(season, f) {
   const gateFrac = c.rings ? f.gatesHit / c.rings : 0;
   const cargoFrac = clamp(f.cargo, 0, 100) / 100;
   const timeBonus = landed && f.t < c.par ? Math.round((c.par - f.t) * 2.2) : 0;
-  const pay = landed ? Math.round(c.pay * (0.45 + 0.55 * gateFrac) * (0.55 + 0.45 * cargoFrac)) + timeBonus : 0;
-  const repair = landed ? Math.round((100 - clamp(f.hull, 0, 100)) * 0.9) : 190;
+  const bossBonus = landed && f.plan.boss ? 350 : 0; // out-flying the Final Ace pays
+  const pay = landed ? Math.round(c.pay * (0.22 + 0.78 * gateFrac) * (0.38 + 0.62 * cargoFrac)) + timeBonus + bossBonus : 0; // skill is most of the money
+  if (landed && f.plan.boss) season.bossBeaten = true;
+  const repair = landed ? Math.round((100 - clamp(f.hull, 0, 100)) * 1.7) : 260;
   season.credits += pay - repair;
   if (landed) {
     season.banked += pay; season.done.add(c.id);
@@ -153,6 +177,7 @@ export function settleFlight(season, f) {
   }
   season.flownRegions[c.region]++;
   if (c.ace >= 0) season.aceMemory[c.ace]++;
+  if (f.plan.boss) season.aceMemory[BOSS_ACE.id]++;
   season.day++;
   const line = landed
     ? `Day ${season.day - 1}: ${c.name} delivered for ${REGIONS[c.region].name} — +${pay} credits (${f.gatesHit}/${c.rings} rings, cargo ${Math.round(cargoFrac * 100)}%).`
@@ -161,7 +186,7 @@ export function settleFlight(season, f) {
   if (seasonGoalMet(season)) season.over = 'won';
   else if (season.day > SEASON_DAYS) season.over = 'lost';
   else if (season.credits < -150) season.over = 'broke';
-  return { landed, pay, repair, gateFrac, cargoFrac, timeBonus, line };
+  return { landed, pay, repair, gateFrac, cargoFrac, timeBonus, bossBonus, line };
 }
 
 // The ace who has seen you most in your favourite region comes looking.
@@ -179,6 +204,6 @@ export function availableContracts(season, regionFilter = -1) {
   // instead of showing one region's twelve routes in a block.
   return CONTRACTS
     .filter(c => !season.done.has(c.id) && (regionFilter < 0 || c.region === regionFilter))
-    .sort((a, b) => (a.id % 12) - (b.id % 12) || a.region - b.region);
+    .sort((a, b) => (a.id % 16) - (b.id % 16) || a.region - b.region);
 }
-export { CONTRACTS, REGIONS, ACES };
+export { CONTRACTS, REGIONS, ACES, PLANES };

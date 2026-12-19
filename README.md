@@ -4,11 +4,14 @@
 [![rank](https://make.fun/badge/best-flight-game-20261219-1200/reyhanajasi/makefun-flight-game/rank.svg)](https://make.fun/bounty/best-flight-game-20261219-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 [![reward](https://make.fun/badge/best-flight-game-20261219-1200/reyhanajasi/makefun-flight-game/reward.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 
-**SKYLEDGER — 144 contracts, 24 hangar modules, 18 rival aces, 12 regions.**
+**SKYLEDGER — 256 contracts, 36 hangar modules, 8 planes, 24 rival aces,
+16 regions, 4 skies, 4 weathers, 3 chapters.**
 A courier-ace flight season in the browser: pick a contract from the board,
-thread the gold rings over an island archipelago, dodge storm cells and the
-ace who contests your route, then land the cargo low, centred and gentle.
-Bank **7,500 credits in 30 days** to win the season.
+thread the gold rings over an island archipelago at dawn, day, dusk or night,
+through clear air, crosswind, fog or storm, dodge the ace who contests your
+route, then land the cargo low, centred and gentle. Bank **10,000 credits in
+30 days** to win the season — and in Chapter III, Rhea Thorne, the Final Ace,
+intercepts your flights personally until you beat her.
 
 ## Run it
 
@@ -28,14 +31,20 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
   **rival aces** break hull and cargo; fragile cargo breaks easier.
 - The **runway** ends every contract: cross it low, centred and under
   168 kt to land. Overshoot or go down and the repairs come out of pocket.
-- Between flights, spend credits in the **hangar** (6 ladders × 4 modules:
-  engine, airframe, fuel, instruments, cargo, armour) and build reputation
-  across the **12 regions**. Aces remember where you fly most.
+- **Dusk and night pay more**; fog hides the rings and kills your guidance
+  arrow, storm weather throws live turbulence at you, crosswind shoves you
+  sideways. All of it is priced into the contract.
+- Between flights, spend credits in the **hangar**: an **8-plane fleet**
+  (speed / handling / fuel / cargo all differ for real) plus **36 modules**
+  in 6 ladders of 6 (engine, airframe, fuel, instruments, cargo, armour).
+  Build reputation across the **16 regions**; aces remember where you fly
+  most, and the season runs in **3 chapters** — Dawn Ledger, Storm Season,
+  and the Final Ace.
 
 ## Layout
 
-- `game/src/content.js` — the atlas, generated deterministically: 12 regions,
-  144 named contracts, 24 modules, 18 aces.
+- `game/src/content.js` — the atlas, generated deterministically: 16 regions,
+  256 named contracts, 36 modules, 8 planes, 24 aces, 4 skies, 4 weathers.
 - `game/src/flight.js` — pure flight + season model (no DOM; node-testable).
 - `game/src/art.js` — sky, terrain, plane, rings, storms, gauges.
 - `game/src/screens.js` — flight HUD, title, contract board, hangar, endings.
@@ -43,6 +52,7 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 - `game/src/audio.js` — procedural WebAudio engine and effects.
 - `main.ts` + `vendor/makefun-game.ts` — copies `game/` and `screenshots/`
   to `/output` and writes `dossier.json`.
-- `screenshots/` — real renders: cover flight, title, contract board, victory.
+- `screenshots/` — real renders: dusk-storm cover flight vs the Final Ace,
+  title, the fleet hangar, victory.
 
 MIT licensed. Original game, names and art.

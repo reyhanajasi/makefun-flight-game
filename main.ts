@@ -1,10 +1,11 @@
 // SKYLEDGER entry program (Node 22, standard library only).
 // The game is this directory's game/ folder: plain static files a desktop
 // browser loads offline (game/index.html + ES modules + CSS, no library, no
-// network request). A courier-ace flight season: 144 contracts, 24 hangar
-// modules, 18 rival aces and 12 regions, generated deterministically in
-// game/src/content.js; thread the rings, dodge storms and aces, land the
-// cargo, bank 7,500 credits in 30 days. This program hands it in: it copies
+// network request). A courier-ace flight season: 256 contracts, 36 hangar
+// modules, 8 planes, 24 rival aces and 16 regions across 4 skies and 4
+// weathers, generated deterministically in game/src/content.js; thread the
+// rings, dodge storms, fog and aces, land the cargo, bank 10,000 credits in
+// 30 days and out-fly the Final Ace in Chapter III. This program hands it in: it copies
 // game/ and screenshots/ from beside this file to /output and writes
 // /output/dossier.json with the vendored make.fun library, unchanged.
 // Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:

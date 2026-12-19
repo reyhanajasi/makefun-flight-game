@@ -1,6 +1,6 @@
 // main.js — SKYLEDGER shell: canvas, input (keyboard + mouse), screen state
 // machine, the flight loop, and deterministic ?shot= states for screenshots.
-import { CONTRACTS, MODULES } from './content.js';
+import { CONTRACTS, MODULES, PLANES } from './content.js';
 import { newSeason, newFlight, stepFlight, settleFlight, clamp, availableContracts } from './flight.js';
 import { W, H } from './art.js';
 import { drawFlight, drawTitle, drawBoard, drawHangar, drawEnd, drawResult } from './screens.js';
@@ -27,7 +27,9 @@ function startFlight(contractId) {
   S.flight = newFlight(contract, S.season);
   S.result = null; S.screen = 'flight';
   S.mouse.active = false; // the click that pressed TAKE OFF must not steer
-  banner(`✈ ${contract.name} — thread ${contract.rings} rings, then land`, 2.4);
+  banner(S.flight.plan.boss
+    ? `★ CHAPTER III — the Final Ace hunts this flight! Thread ${contract.rings} rings, then land`
+    : `✈ ${contract.name} — thread ${contract.rings} rings, then land`, 2.4);
   say(`Flying ${contract.name}. Thread ${contract.rings} rings and land on the runway.`);
 }
 
@@ -52,7 +54,18 @@ function act(action, data) {
     if (first) S.selected = first.id;
   } else if (action === 'scroll-up') S.scroll = Math.max(0, S.scroll - 8);
   else if (action === 'scroll-down') { S.scroll += 8; clampScroll(); }
-  else if (action === 'buy') {
+  else if (action === 'plane') {
+    const pl = PLANES[data];
+    if (S.season.planesOwned.includes(pl.id)) {
+      S.season.plane = pl.id;
+      S.message = `✈ ${pl.name} selected — ${pl.blurb}.`;
+    } else if (S.season.credits < pl.price) {
+      S.message = `Not enough credits for ${pl.name} (${pl.price}). Fly a contract first.`;
+    } else {
+      S.season.credits -= pl.price; S.season.planesOwned.push(pl.id); S.season.plane = pl.id;
+      S.message = `✓ ${pl.name} bought and selected — ${pl.blurb}.`; sfx('buy');
+    }
+  } else if (action === 'buy') {
     const m = MODULES[data];
     if (S.season.owned.includes(m.id)) return;
     if (S.season.credits < m.cost) { S.message = `Not enough credits for ${m.name} (${m.cost}). Fly a contract first.`; return; }
@@ -149,7 +162,8 @@ function frame(now) {
     const events = stepFlight(S.flight, readInput(), dt);
     for (const e of events) {
       sfx(e);
-      if (EVENT_BANNERS[e]) banner(EVENT_BANNERS[e], e === 'ace' ? 2.2 : 1.5);
+      if (e === 'ace' && S.flight.plan.boss) banner('★ FINAL ACE RHEA THORNE INBOUND — dodge!', 2.4);
+      else if (EVENT_BANNERS[e]) banner(EVENT_BANNERS[e], e === 'ace' ? 2.2 : 1.5);
     }
     setEngine(S.flight.throttle, true);
     if (S.flight.finished) { setEngine(0, false); finishFlight(); }
@@ -165,60 +179,96 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// ---- deterministic screenshot states (?shot=cover|title|board|victory) ----
+// ---- deterministic screenshot states (?shot=cover|title|hangar|victory) ----
 function setupShot(name) {
   S.shot = name; S.t = 12.4;
   const s = S.season;
   if (name === 'title') { S.screen = 'title'; return; }
   if (name === 'board') {
-    s.day = 9; s.credits = 1480; s.banked = 2130;
-    [2, 14, 27, 40, 55, 71, 88, 103].forEach(id => s.done.add(id));
-    s.rep[0] = 2; s.rep[4] = 3; s.rep[7] = 1; s.rep[10] = 2;
-    s.owned = [0, 4, 8, 13, 17];
-    s.log.unshift('Day 8: Velvet Spiral 089 delivered for Lantern Gate — +512 credits (8/9 rings, cargo 94%).');
+    s.day = 14; s.credits = 1860; s.banked = 4380;
+    [2, 14, 27, 40, 55, 71, 88, 103, 130, 171, 205, 240].forEach(id => s.done.add(id));
+    s.rep[0] = 2; s.rep[4] = 3; s.rep[7] = 1; s.rep[10] = 2; s.rep[13] = 2;
+    s.owned = [0, 1, 6, 7, 12, 18, 24, 30];
+    s.planesOwned = [0, 1, 2, 3]; s.plane = 3;
+    s.log.unshift('Day 13: Velvet Spiral 089 delivered for Lantern Gate — +512 credits (8/9 rings, cargo 94%).');
     S.screen = 'board'; S.regionFilter = -1; S.scroll = 8;
     S.selected = availableContracts(s)[S.scroll + 5].id;
     return;
   }
+  if (name === 'hangar') {
+    s.day = 14; s.credits = 1860; s.banked = 4380;
+    for (let i = 0; i < 13; i++) s.done.add(i * 17 % 256);
+    s.rep[0] = 2; s.rep[4] = 3; s.rep[7] = 1; s.rep[10] = 2; s.rep[13] = 2;
+    s.owned = [0, 1, 2, 6, 7, 12, 13, 18, 19, 24, 25, 30, 31, 32];
+    s.planesOwned = [0, 1, 2, 3]; s.plane = 3;
+    S.message = '✈ Kestrel Racer selected — built to beat aces, not carry.';
+    S.screen = 'hangar';
+    return;
+  }
   if (name === 'victory') {
-    s.day = 24; s.credits = 1935; s.banked = 7860;
-    for (let i = 0; i < 23; i++) s.done.add(i * 6 % 144);
-    s.owned = [0, 1, 4, 5, 8, 9, 12, 16, 17, 20, 21];
-    s.rep = [3, 2, 1, 2, 3, 1, 2, 3, 1, 2, 3, 2];
+    s.day = 28; s.credits = 2140; s.banked = 10485;
+    for (let i = 0; i < 27; i++) s.done.add(i * 9 % 256);
+    s.owned = [0, 1, 2, 6, 7, 8, 12, 13, 18, 19, 24, 25, 30, 31, 32, 33];
+    s.planesOwned = [0, 1, 2, 3, 4, 5]; s.plane = 5; s.bossBeaten = true;
+    s.rep = [3, 2, 1, 2, 3, 1, 2, 3, 1, 2, 3, 2, 2, 3, 1, 2];
     s.over = 'won';
     s.log = [
-      'Day 23: Iron Causeway 118 delivered for Kestrel Watch — +640 credits (10/10 rings, cargo 97%).',
-      'Day 22: Velvet Thread 097 delivered for Juniper Vale — +588 credits (9/10 rings, cargo 91%).',
-      'Day 21: Salt Ladder 064 delivered for Gale Straits — +471 credits (8/9 rings, cargo 88%).',
+      'Day 27: Black Needle 214 delivered for Onyx Hollow — +692 credits (11/11 rings, cargo 96%).',
+      'Day 26: Velvet Thread 097 delivered for Juniper Vale — +488 credits (9/10 rings, cargo 91%).',
+      'Day 25: Salt Ladder 064 delivered for Gale Straits — +371 credits (8/9 rings, cargo 88%).',
     ];
     S.screen = 'victory'; return;
   }
-  // cover: mid-flight on a contested tier-3 contract, rings ahead, ace near
-  s.day = 9; s.credits = 1480; s.banked = 2130;
-  [2, 14, 27, 40, 55].forEach(id => s.done.add(id));
-  s.rep[4] = 3; s.rep[0] = 2; s.rep[10] = 2;
-  s.owned = [0, 4, 8, 13, 17];
-  const contract = CONTRACTS.find(c => c.ace >= 0 && c.tier === 3) || CONTRACTS[39];
-  S.flight = newFlight(contract, s);
-  const f = S.flight;
-  // fly the model itself to a lively mid-sortie state (real simulation)
-  let guard = 0;
-  while (f.z < f.plan.length * 0.62 && guard++ < 4000) {
-    const g = f.plan.gates.find(g => g.hit === null);
-    // stop at a photogenic moment: ace crossing, next ring a few hundred
-    // metres ahead (big in frame, not swallowing it)
-    if (f.ace && !f.ace.passed && Math.abs(f.ace.x) < 0.72 && g && g.z - f.z > 420 && g.z - f.z < 1150) break;
-    const input = g ? {
-      bank: clamp((g.x - f.x) * 2.4, -1, 1),
-      pitch: clamp((g.y - f.y) * 2.6, -1, 1),
-      throttle: f.speed < 150 ? 0.6 : 0,
-    } : { bank: 0, pitch: 0, throttle: 0 };
-    stepFlight(f, input, 1 / 30);
-    if (f.finished) break;
+  // cover: Chapter III, dusk storm, the Final Ace crossing your nose with
+  // the next ring and the runway ahead — the whole game in one frame.
+  s.day = 27; s.credits = 1640; s.banked = 8940;
+  for (let i = 0; i < 19; i++) s.done.add(i * 11 % 256);
+  s.rep[4] = 3; s.rep[0] = 2; s.rep[10] = 2; s.rep[13] = 3;
+  s.owned = [0, 1, 6, 12, 18, 24, 30];
+  s.planesOwned = [0, 1, 2, 3, 4, 5]; s.plane = 5; // Dusk Runner, violet/orange
+  const candidates = CONTRACTS
+    .filter(c => (c.time === 'dusk' || c.time === 'night') && c.weather === 'storm' && c.tier >= 2)
+    .sort((a, b) => (a.time === b.time ? b.tier - a.tier : a.time === 'dusk' ? -1 : 1));
+  let best = null, bestScore = -1;
+  for (const contract of candidates.slice(0, 40)) {
+    const f = newFlight(contract, s);
+    let guard = 0;
+    while (f.z < f.plan.length * 0.92 && guard++ < 6000) {
+      const g = f.plan.gates.find(g => g.hit === null);
+      // score the frame: ace crossing, ring ahead, runway in view, plane
+      // high in frame, no just-hit ring looming over everything
+      let score = 0;
+      if (f.ace && !f.ace.passed) {
+        const aceScreenY = 452 - (f.ace.y - 0.30) * 430;
+        score += 3 + (Math.abs(f.ace.x) > 0.32 && Math.abs(f.ace.x) < 0.64 ? 6 : Math.abs(f.ace.x) > 0.7 ? -3 : 0)
+          + (aceScreenY > 245 && aceScreenY < 435 ? 2 : aceScreenY < 215 ? -3 : 0);
+      }
+      if (g && g.z - f.z > 500 && g.z - f.z < 1050) score += 3;
+      if (g && (Math.abs(g.x - f.x) > 0.3 || g.y - f.y > 0.22)) score += 1; // ring not hidden behind the plane
+      if (g && Math.abs(g.x - f.x) < 0.12 && Math.abs(g.y - f.y) < 0.1) score -= 2;
+      if (!f.plan.gates.some(gt => gt.hit !== null && f.z - gt.z < 340)) score += 1;
+      if (f.y > 0.42 && f.y < 0.75) score += 1;
+      if (f.plan.length - f.z > 1700 && f.plan.length - f.z < 4600) score += 1;
+      if (score > bestScore && !f.finished) {
+        bestScore = score;
+        best = { contract, f: structuredClone(f) };
+        if (score >= 18) break;
+      }
+      const input = g ? {
+        bank: clamp((g.x - f.x) * 2.4, -1, 1),
+        pitch: clamp((g.y - f.y) * 2.6, -1, 1),
+        throttle: f.speed < 138 ? 0.6 : -0.5,
+      } : { bank: clamp(-f.x * 2.2, -1, 1), pitch: clamp((0.16 - f.y) * 2.4, -1, 1), throttle: 0 };
+      stepFlight(f, input, 1 / 30);
+      if (f.finished) break;
+    }
+    if (bestScore >= 18) break;
   }
+  S.flight = best.f;
+  const f = S.flight;
   S.t = 12.4;
-  banner(f.ace && !f.ace.passed ? `⚔ ACE ${f.ace.name.toUpperCase()} INBOUND — dodge!`
-    : `⭕ RING ${f.gatesHit}/${contract.rings} — next gate ahead!`, 99);
+  banner(f.ace && !f.ace.passed ? '★ FINAL ACE RHEA THORNE INBOUND — dodge!'
+    : `⭕ RING ${f.gatesHit}/${best.contract.rings} — next gate ahead!`, 99);
   S.screen = 'flight';
 }
 
