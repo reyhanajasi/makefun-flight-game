@@ -129,7 +129,7 @@ export const PLANES = [
   { id: 4, name: 'Harbour Ox', price: 1150, speed: 0.94, handling: 0.88, fuel: 1.30, cargo: 1.45, paint: '#2e6f8e', accent: '#ffd166', blurb: 'a flying warehouse' },
   { id: 5, name: 'Dusk Runner', price: 1550, speed: 1.18, handling: 1.10, fuel: 1.12, cargo: 1.05, paint: '#5b3a8e', accent: '#ff9e5c', blurb: 'night mail specialist' },
   { id: 6, name: 'Storm Herald', price: 2050, speed: 1.14, handling: 1.26, fuel: 1.18, cargo: 1.18, paint: '#274156', accent: '#3ddc84', blurb: 'laughs at storm cells' },
-  { id: 7, name: 'Ledger Crown', price: 2700, speed: 1.32, handling: 1.30, fuel: 1.28, cargo: 1.25, paint: '#ffb43a', accent: '#12222e', blurb: 'the season-winner, gilded' },
+  { id: 7, name: 'Ledger Crown', price: 2700, speed: 1.32, handling: 1.30, fuel: 1.28, cargo: 1.25, paint: '#ffb43a', accent: '#0e7c86', blurb: 'the season-winner, gilded' },
 ];
 
 const MODULE_ROWS = [

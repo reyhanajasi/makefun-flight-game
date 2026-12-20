@@ -4,8 +4,10 @@
 [![rank](https://make.fun/badge/best-flight-game-20261219-1200/reyhanajasi/makefun-flight-game/rank.svg)](https://make.fun/bounty/best-flight-game-20261219-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 [![reward](https://make.fun/badge/best-flight-game-20261219-1200/reyhanajasi/makefun-flight-game/reward.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 
-**SKYLEDGER — 256 contracts, 36 hangar modules, 8 planes, 24 rival aces,
-16 regions, 4 skies, 4 weathers, 3 chapters.**
+**SKYLEDGER — thread the storm, bank the ledger.**
+
+A full courier-ace season: 256 contracts, 36 hangar modules, 8 planes,
+24 rival aces, 16 regions, 4 skies, 4 weathers, 3 chapters.
 A courier-ace flight season in the browser: pick a contract from the board,
 thread the gold rings over an island archipelago at dawn, day, dusk or night,
 through clear air, crosswind, fog or storm, dodge the ace who contests your
@@ -52,7 +54,7 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 - `game/src/audio.js` — procedural WebAudio engine and effects.
 - `main.ts` + `vendor/makefun-game.ts` — copies `game/` and `screenshots/`
   to `/output` and writes `dossier.json`.
-- `screenshots/` — real renders: dusk-storm cover flight vs the Final Ace,
+- `screenshots/` — real renders: sunlit cover flight vs the Final Ace,
   title, the fleet hangar, victory.
 
 MIT licensed. Original game, names and art.

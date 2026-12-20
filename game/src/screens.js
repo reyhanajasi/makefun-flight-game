@@ -57,7 +57,10 @@ function drawRunway(ctx, f, t) {
       ctx.fillStyle = (Math.floor(t * 2) + i) % 2 ? GOLD : '#fff0c8'; ctx.shadowColor = GOLD; ctx.shadowBlur = 10; ctx.fill(); ctx.shadowBlur = 0;
     }
   }
-  if (dz < 5200) shadowText(ctx, `▼ RUNWAY ${REGIONS[f.contract.region].code} · ${(Math.max(dz, 0) / 1000).toFixed(1)} km`, near.x, far.y - 34, 24, GOLD);
+  if (dz < 5200) { // pill behind the label so it survives bright sky + plane overlap
+    panel(ctx, near.x - 176, far.y - 58, 352, 44, 'rgba(8,28,44,0.88)', GOLD);
+    text(ctx, `▼ RUNWAY ${REGIONS[f.contract.region].code} · ${(Math.max(dz, 0) / 1000).toFixed(1)} km`, near.x, far.y - 35, 24, GOLD, 'center', 900);
+  }
 }
 
 function compass(ctx, f) {
@@ -109,7 +112,7 @@ export function drawFlight(ctx, S) {
   const objs = [
     ...f.plan.storms.map(o => ({ kind: 'storm', o, dz: o.z - f.z })),
     ...f.plan.gates.map(o => ({ kind: 'gate', o, dz: o.z - f.z })),
-  ].filter(o => o.dz > -160 && o.dz < 7600).sort((a, b) => b.dz - a.dz);
+  ].filter(o => o.dz > (o.kind === 'gate' ? 40 : -160) && o.dz < 7600).sort((a, b) => b.dz - a.dz); // passed rings vanish instead of looming over the plane
   for (const { kind, o, dz } of objs) {
     const pr = project(f, o.x, o.y, Math.max(dz, 24));
     // fog swallows distant rings — you fly the near ones by memory and nerve
@@ -133,19 +136,19 @@ export function drawFlight(ctx, S) {
   // the rival ace crossing your nose
   if (f.ace && !f.ace.passed) {
     const ax = 640 + f.ace.x * 470, ay = 452 - (f.ace.y - 0.30) * 430;
-    drawPlane(ctx, ax, ay, f.ace.boss ? 0.66 : 0.52, f.ace.vx > 0 ? 0.8 : -0.8, 0, t, f.ace.boss ? '#1c1440' : '#7a1f2b', f.ace.boss ? GOLD : '#e8e3d5');
+    drawPlane(ctx, ax, ay, f.ace.boss ? 0.84 : 0.64, f.ace.vx > 0 ? 0.8 : -0.8, 0, t, '#8e1f2f', '#fff6e3');
     const plateX = clamp(ax, 270, 870);
-    const plateY = ay < 250 ? ay + 76 : ay - 118; // keep clear of compass/banner
-    panel(ctx, plateX - 138, plateY, 276, 34, 'rgba(60,10,16,0.9)', RED);
-    text(ctx, f.ace.boss ? `★ FINAL ACE ${f.ace.name.toUpperCase()}` : `⚔ ACE ${f.ace.name.toUpperCase()}`, plateX, plateY + 17, 16, '#ffd7d7', 'center', 900);
+    const plateY = ay < 250 ? ay + 76 : Math.max(212, ay - 118); // clear of compass/banner
+    panel(ctx, plateX - 150, plateY, 300, 38, 'rgba(122,16,26,0.94)', '#ffd166');
+    text(ctx, f.ace.boss ? `★ FINAL ACE ${f.ace.name.toUpperCase()}` : `⚔ ACE ${f.ace.name.toUpperCase()}`, plateX, plateY + 19, 17, '#ffffff', 'center', 900);
   }
   // your plane, big in frame, banking with the turn, in your fleet paint
-  const px = 640 + f.x * 205, py = 414 - (f.y - 0.55) * 240;
+  const px = 640 + f.x * 205, py = 408 - (f.y - 0.55) * 240;
   ctx.save();
   ctx.fillStyle = 'rgba(6,30,40,0.35)';
   ctx.beginPath(); ctx.ellipse(px + 26, 656, 170 - f.y * 60, 18, 0, 0, 7); ctx.fill();
   ctx.restore();
-  drawPlane(ctx, px, py, 1.27, f.bank, f.pitch, t, f.plane.paint, f.plane.accent);
+  drawPlane(ctx, px, py, 1.54, f.bank, f.pitch, t, f.plane.paint, f.plane.accent);
   ctx.restore();
   drawWeather(ctx, c.weather, t);
 
@@ -155,10 +158,10 @@ export function drawFlight(ctx, S) {
   // left: contract card + ring pips + wind
   panel(ctx, 18, 66, 308, 224);
   text(ctx, `CONTRACT ${c.id + 1}/${COUNTS.contracts} · TIER ${'◆'.repeat(c.tier)}`, 36, 90, 15, GOLD, 'left', 900);
-  text(ctx, c.name.toUpperCase(), 36, 118, 23, PAPER, 'left', 900);
+  text(ctx, c.name.toUpperCase(), 36, 118, 26, PAPER, 'left', 900);
   text(ctx, `${REGIONS[c.region].name} · ${c.dist} km · pays ${c.pay}`, 36, 146, 16, 'rgba(255,246,227,0.92)');
-  text(ctx, `${c.cargo} for ${c.client}`, 36, 170, 15, 'rgba(255,246,227,0.8)');
-  text(ctx, `RINGS ${f.gatesHit}/${c.rings}`, 36, 202, 18, PAPER, 'left', 900);
+  text(ctx, `${c.cargo} for ${c.client}`.slice(0, 40), 36, 170, 15, 'rgba(255,246,227,0.8)');
+  text(ctx, `RINGS ${f.gatesHit}/${c.rings}`, 36, 202, 20, '#3ddc84', 'left', 900);
   const pipGap = Math.min(21, 158 / Math.max(1, f.plan.gates.length));
   f.plan.gates.forEach((g, i) => {
     ctx.beginPath(); ctx.arc(148 + i * pipGap, 202, Math.min(8, pipGap * 0.42), 0, 7);
@@ -193,8 +196,8 @@ export function drawFlight(ctx, S) {
   });
   text(ctx, '🛬', 918, 572, 19, PAPER, 'center', 900);
   if (S.banner && S.t < S.bannerUntil) {
-    panel(ctx, 310, 150, 660, 52, 'rgba(8,22,34,0.88)', GOLD);
-    text(ctx, S.banner, 640, 177, 23, GOLD, 'center', 900);
+    panel(ctx, 290, 146, 700, 58, 'rgba(122,16,26,0.92)', '#ffd166');
+    text(ctx, S.banner, 640, 176, 27, '#ffffff', 'center', 900);
   }
   text(ctx, 'A/D or ←/→ bank · W/S climb/dive · Shift/Ctrl throttle · mouse steers · click boost', 640, 552, 15, 'rgba(255,246,227,0.92)', 'center', 800);
   return [];
@@ -210,15 +213,15 @@ function backdrop(ctx, S, hue = 24, mode = 'dusk') {
     drawRing(ctx, pr.x, pr.y, 178 * pr.p, null, S.t, i === 0);
   }
   const bp = PLANES[S.season.plane] || PLANES[0];
-  drawPlane(ctx, 880, 440, 1.3, fake.bank, 0.08, S.t, bp.paint, bp.accent);
+  drawPlane(ctx, 905, 435, 1.58, fake.bank, 0.08, S.t, bp.paint, bp.accent);
   return fake;
 }
 
 export function drawTitle(ctx, S) {
-  backdrop(ctx, S);
-  ctx.fillStyle = 'rgba(7,20,32,0.42)'; ctx.fillRect(0, 0, W, H);
+  backdrop(ctx, S, 24, 'dawn');
+  ctx.fillStyle = 'rgba(7,20,32,0.14)'; ctx.fillRect(0, 0, W, H);
   shadowText(ctx, 'SKYLEDGER', 430, 128, 104, GOLD, 'center');
-  shadowText(ctx, 'the courier-ace season', 430, 196, 34, PAPER, 'center');
+  shadowText(ctx, 'thread the storm, bank the ledger', 430, 196, 34, PAPER, 'center');
   panel(ctx, 76, 232, 708, 140, 'rgba(8,22,34,0.88)');
   text(ctx, `${COUNTS.contracts} contracts · ${COUNTS.modules} modules · ${COUNTS.planes} planes`, 430, 260, 24, PAPER, 'center', 900);
   text(ctx, `${COUNTS.aces} rival aces · ${COUNTS.regions} regions · 4 skies · 4 weathers`, 430, 290, 21, GOLD, 'center', 900);
@@ -241,7 +244,7 @@ export function drawTitle(ctx, S) {
 export function drawBoard(ctx, S) {
   const s = S.season;
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#14324a'); g.addColorStop(1, '#0a1e2e');
+  g.addColorStop(0, '#1d5a7a'); g.addColorStop(1, '#123a56');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   seasonStrip(ctx, s);
   text(ctx, `CONTRACT BOARD — ${COUNTS.contracts} routes · ${COUNTS.regions} regions · ${chapterOf(Math.min(s.day, SEASON_DAYS)).name}`, 640, 88, 27, PAPER, 'center', 900);
@@ -300,7 +303,7 @@ export function drawBoard(ctx, S) {
 export function drawHangar(ctx, S) {
   const s = S.season;
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#2a2118'); g.addColorStop(1, '#14100c');
+  g.addColorStop(0, '#4a3826'); g.addColorStop(1, '#1d3342');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   // hangar roof trusses + hanging lamps, so it reads as a place, not a menu
   ctx.strokeStyle = 'rgba(255,180,58,0.20)'; ctx.lineWidth = 5;
@@ -347,7 +350,7 @@ export function drawHangar(ctx, S) {
       panel(ctx, x, y, 180, 52, owned ? 'rgba(20,70,44,0.95)' : afford ? 'rgba(46,36,20,0.95)' : 'rgba(30,28,26,0.9)',
         owned ? '#3ddc84' : afford ? GOLD : 'rgba(255,246,227,0.3)');
       text(ctx, `${owned ? '✓ ' : ''}${m.name}`, x + 9, y + 16, 13, PAPER, 'left', 900);
-      const shortBlurb = { Engine: '+thrust & climb', Airframe: '−drag in turns', Fuel: '+fuel range', Instruments: 'steady needle', Cargo: 'cargo unshaken', Armour: 'storm/ace armour' }[row]
+      const shortBlurb = { Engine: '+thrust', Airframe: '−drag', Fuel: '+range', Instruments: 'steady', Cargo: 'unshaken', Armour: 'armour' }[row]
         + (m.col ? ` · mk ${['I', 'II', 'III', 'IV', 'V', 'VI'][m.col]}` : '');
       text(ctx, shortBlurb, x + 9, y + 38, 11.5, 'rgba(255,246,227,0.82)');
       text(ctx, owned ? 'FITTED' : `${m.cost} cr`, x + 171, y + 38, 13, owned ? '#3ddc84' : afford ? GOLD : RED, 'right', 900);
@@ -366,7 +369,12 @@ export function drawHangar(ctx, S) {
 export function drawEnd(ctx, S) {
   const s = S.season, won = S.screen === 'victory';
   backdrop(ctx, S, won ? 42 : 230, won ? 'dawn' : 'night');
-  ctx.fillStyle = won ? 'rgba(20,40,16,0.45)' : 'rgba(30,8,14,0.55)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = won ? 'rgba(20,40,16,0.16)' : 'rgba(30,8,14,0.45)'; ctx.fillRect(0, 0, W, H);
+  if (won) for (let i = 0; i < 90; i++) { // ledger-day confetti over the dawn
+    const cx = (i * 137 + 60) % W, cy = (i * 89 + Math.floor(S.t * 40)) % 460;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(i * 1.7 + S.t);
+    ctx.fillStyle = [GOLD, '#3ddc84', '#ff8a5c', PAPER][i % 4]; ctx.fillRect(-7, -3, 14, 6); ctx.restore();
+  }
   shadowText(ctx, won ? '🏆 SEASON WON' : 'SEASON LOST', 640, 104, 84, won ? GOLD : '#ff9a9a');
   shadowText(ctx, won
     ? `You banked ${s.banked} credits and out-flew ${COUNTS.aces} aces across ${COUNTS.regions} regions.`

@@ -219,55 +219,69 @@ function setupShot(name) {
     ];
     S.screen = 'victory'; return;
   }
-  // cover: Chapter III, dusk storm, the Final Ace crossing your nose with
-  // the next ring and the runway ahead — the whole game in one frame.
+  // cover v3: Chapter III in bright daylight — the gold Ledger Crown huge
+  // in frame, the Final Ace crossing, one clean gold ring and the runway
+  // ahead. v2's dusk-storm cover read as mud at thumbnail size (round 2
+  // win-rate fell), so the cover moment is now sunlit and high-contrast.
   s.day = 27; s.credits = 1640; s.banked = 8940;
   for (let i = 0; i < 19; i++) s.done.add(i * 11 % 256);
   s.rep[4] = 3; s.rep[0] = 2; s.rep[10] = 2; s.rep[13] = 3;
   s.owned = [0, 1, 6, 12, 18, 24, 30];
-  s.planesOwned = [0, 1, 2, 3, 4, 5]; s.plane = 5; // Dusk Runner, violet/orange
+  s.planesOwned = [0, 1, 2, 3, 4, 5, 6, 7]; s.plane = 7; // Ledger Crown, gold on azure
   const candidates = CONTRACTS
-    .filter(c => (c.time === 'dusk' || c.time === 'night') && c.weather === 'storm' && c.tier >= 2)
-    .sort((a, b) => (a.time === b.time ? b.tier - a.tier : a.time === 'dusk' ? -1 : 1));
+    .filter(c => (c.time === 'day' || c.time === 'dawn') && (c.weather === 'clear' || c.weather === 'wind') && c.tier >= 2)
+    .sort((a, b) => (a.time === b.time ? b.tier - a.tier : a.time === 'day' ? -1 : 1));
   let best = null, bestScore = -1;
-  for (const contract of candidates.slice(0, 40)) {
+  for (const contract of candidates.slice(0, 80)) {
     const f = newFlight(contract, s);
     let guard = 0;
     while (f.z < f.plan.length * 0.92 && guard++ < 6000) {
       const g = f.plan.gates.find(g => g.hit === null);
       // score the frame: ace crossing, ring ahead, runway in view, plane
       // high in frame, no just-hit ring looming over everything
+      // score in SCREEN space: ace, ring and your plane must be three
+      // separated shapes at thumbnail size, none merged or HUD-covered
       let score = 0;
+      const px = 640 + f.x * 205, py = 408 - (f.y - 0.55) * 240;
       if (f.ace && !f.ace.passed) {
-        const aceScreenY = 452 - (f.ace.y - 0.30) * 430;
-        score += 3 + (Math.abs(f.ace.x) > 0.32 && Math.abs(f.ace.x) < 0.64 ? 6 : Math.abs(f.ace.x) > 0.7 ? -3 : 0)
-          + (aceScreenY > 245 && aceScreenY < 435 ? 2 : aceScreenY < 215 ? -3 : 0);
+        const ax = 640 + f.ace.x * 470, ay = 452 - (f.ace.y - 0.30) * 430;
+        const sep = Math.hypot(ax - px, ay - py);
+        score += 3 + (sep > 360 ? 8 : sep > 300 ? 4 : sep < 240 ? -8 : 0)
+          + (ax > 800 && ax < 960 ? 3 : ax < 430 ? -5 : 0) // clear of left card + right panels
+          + (ay > 255 && ay < 365 ? 3 : ay >= 400 ? -4 : ay < 215 ? -3 : 0);
       }
-      if (g && g.z - f.z > 500 && g.z - f.z < 1050) score += 3;
-      if (g && (Math.abs(g.x - f.x) > 0.3 || g.y - f.y > 0.22)) score += 1; // ring not hidden behind the plane
-      if (g && Math.abs(g.x - f.x) < 0.12 && Math.abs(g.y - f.y) < 0.1) score -= 2;
-      if (!f.plan.gates.some(gt => gt.hit !== null && f.z - gt.z < 340)) score += 1;
+      if (g) {
+        const dz = g.z - f.z, pp = 300 / (Math.max(dz, 1) + 300);
+        const gx = 640 + (g.x - f.x * 0.72) * 560 * pp, gy = 452 - (g.y - 0.30) * 430 * pp;
+        const ringR = 178 * pp, ringSep = Math.hypot(gx - px, gy - py);
+        if (dz > 300 && dz < 820) score += 4; // ring big enough to read
+        score += ringSep > ringR + 190 ? 6 : ringSep > ringR + 110 ? 2 : ringSep < ringR + 40 ? -6 : 0;
+        if (gx < 360 || gx > 990 || gy < 230 || gy > 540) score -= 4; // ring not under HUD
+      }
+      if (!f.plan.gates.some(gt => gt.hit !== null && f.z - gt.z < 620)) score += 2;
       if (f.y > 0.42 && f.y < 0.75) score += 1;
       if (f.plan.length - f.z > 1700 && f.plan.length - f.z < 4600) score += 1;
       if (score > bestScore && !f.finished) {
         bestScore = score;
         best = { contract, f: structuredClone(f) };
-        if (score >= 18) break;
+        if (score >= 27) break;
       }
+      // once the ace is on you, bank away from her toward the ring — the
+      // cover frame then shows plane, ring and ace as separated shapes
       const input = g ? {
-        bank: clamp((g.x - f.x) * 2.4, -1, 1),
-        pitch: clamp((g.y - f.y) * 2.6, -1, 1),
+        bank: clamp(((g.x - (f.ace && !f.ace.passed ? 0.38 : 0)) - f.x) * 2.4, -1, 1),
+        pitch: clamp(((g.y - (f.ace && !f.ace.passed ? 0.15 : 0)) - f.y) * 2.6, -1, 1),
         throttle: f.speed < 138 ? 0.6 : -0.5,
       } : { bank: clamp(-f.x * 2.2, -1, 1), pitch: clamp((0.16 - f.y) * 2.4, -1, 1), throttle: 0 };
       stepFlight(f, input, 1 / 30);
       if (f.finished) break;
     }
-    if (bestScore >= 18) break;
+    if (bestScore >= 27) break;
   }
   S.flight = best.f;
   const f = S.flight;
   S.t = 12.4;
-  banner(f.ace && !f.ace.passed ? '★ FINAL ACE RHEA THORNE INBOUND — dodge!'
+  banner(f.ace && !f.ace.passed ? '★ FINAL ACE INBOUND — DODGE!'
     : `⭕ RING ${f.gatesHit}/${best.contract.rings} — next gate ahead!`, 99);
   S.screen = 'flight';
 }
